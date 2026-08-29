@@ -1,13 +1,15 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routes import upload, query
+import os
 
 app = FastAPI(
     title="RAG Document Q&A API",
-    description="Upload documents and ask AI-powered questions using Retrieval-Augmented Generation (RAG).",
-    version="1.0.0",
+    description="AI-powered REST API for document Q&A using Retrieval-Augmented Generation",
+    version="1.0.0"
 )
 
+# Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -16,10 +18,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(upload.router, prefix="/upload", tags=["Upload"])
-app.include_router(query.router, prefix="/query", tags=["Query"])
+# Include routes
+app.include_router(upload.router)
+app.include_router(query.router)
 
 
-@app.get("/health", tags=["Health"])
+@app.get("/health")
 def health_check():
-    return {"status": "ok", "message": "RAG Document Q&A API is running!"}
+    """Health check endpoint"""
+    return {
+        "status": "ok",
+        "message": "RAG Document Q&A API is running!"
+    }

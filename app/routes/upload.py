@@ -1,31 +1,48 @@
 from fastapi import APIRouter, UploadFile, File, HTTPException
-from app.utils.pdf_parser import extract_text
-from app.rag.embedder import embed_and_store
+from app.rag.embedder import EmbedderService
 import os
-import shutil
 
 router = APIRouter()
-
-UPLOAD_DIR = "uploaded_docs"
-os.makedirs(UPLOAD_DIR, exist_ok=True)
+embedder_service = EmbedderService()
 
 
-@router.post("/", summary="Upload a PDF or TXT document")
+@router.post("/upload")
 async def upload_document(file: UploadFile = File(...)):
-    if not file.filename.endswith((".pdf", ".txt")):
-        raise HTTPException(status_code=400, detail="Only PDF and TXT files are supported.")
-
-    file_path = os.path.join(UPLOAD_DIR, file.filename)
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-
-    text = extract_text(file_path)
-    if not text.strip():
-        raise HTTPException(status_code=422, detail="Could not extract text from the document.")
-
-    embed_and_store(text, source=file.filename)
-
-    return {
-        "message": f"'{file.filename}' uploaded and indexed successfully.",
-        "characters_indexed": len(text),
-    }
+    """
+    Upload a PDF or TXT document and index it.
+    
+    Args:
+        file: PDF or TXT file to upload
+        
+    Returns:
+        Success message with character count indexed
+    """
+    try:
+        # Validate file extension
+        allowed_extensions = [".pdf", ".txt"]
+        file_ext = os.path.splitext(file.filename)[1].lower()
+        
+        if file_ext not in allowed_extensions:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Only PDF and TXT files are supported. Got: {file_ext}"
+            )
+        
+        # Read file content
+        content = await file.read()
+        
+        # Process and index document
+        char_count = await embedder_service.embed_document(content, file.filename, file_ext)
+        
+        return {
+            "message": f"{file.filename} uploaded and indexed successfully.",
+            "characters_indexed": char_count
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Error processing document: {str(e)}"
+        )
